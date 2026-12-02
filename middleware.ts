@@ -37,7 +37,13 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  await supabase.auth.getUser();   // 갱신 트리거
+  // 갱신 트리거. Supabase 가 멈추거나 느리면 여기서 무한정 기다리다
+  // Vercel 이 504(미들웨어 시간 초과)를 냅니다 — 2026-12-02 실제로 겪음.
+  // 3초 안에 끝나지 않으면 갱신을 건너뛰고 페이지는 그대로 엽니다.
+  await Promise.race([
+    supabase.auth.getUser().catch(() => null),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]);
   return response;
 }
 
